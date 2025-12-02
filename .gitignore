@@ -1,0 +1,11 @@
+# Virtuelle Umgebung (zwecks Größe)
+myenv/
+env/
+__pycache__/
+
+# LOG-Dateien ignorieren (Datenschutz und Speicherplatz)
+logs/
+*.csv
+
+# Systemdateien
+.DS_Store
