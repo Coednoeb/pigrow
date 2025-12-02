@@ -9,45 +9,48 @@ import bme280
 # =================================================================
 
 LOG_DIR = 'logs'
-MESS_INTERVALL = 30 
+MESS_INTERVALL = 20  # Wie oft wir MESSEN (und im Terminal anzeigen)
 
-# --- 1. BME280 Sensoren (I2C) ---
-# Adresse ist meist 0x76 oder 0x77 (mit 'i2cdetect -y 1' prüfen)
-# SDA (Data): Pin 3 (GPIO 2)
-# SCL (Clock): Pin 5 (GPIO 3)
+# --- NEU: Delta-Logging Einstellungen ---
+# Nur speichern, wenn sich Werte um mindestens so viel ändern:
+DELTA_TEMP = 0.5   # Grad Celsius
+DELTA_HUM  = 2.0   # Prozent
+DELTA_PRESS = 2.0  # hPa
 
+# Zwangsspeichern (Heartbeat):
+# Auch ohne Änderung speichern nach X Sekunden (3600 = 1 Stunde)
+FORCE_LOG_INTERVAL = 3600 
+
+# --- Sensoren ---
 BME_CONFIG = [
     {'name': 'Terrarium_Innen', 'addr': 0x76, 'active': True},  
-    {'name': 'Zweiter_BME',     'addr': 0x77, 'active': False}, # Platzhalter
+    {'name': 'Zweiter_BME',     'addr': 0x77, 'active': False},
 ]
 
-# --- 2. DS18B20 Sensoren (Wasserdicht / 1-Wire) --- GPIO 17 (Pin 11)
-# mit ls /sys/bus/w1/devices/
 DS_CONFIG = [
-    # HIER DEINE ID EINTRAGEN:
-    {'name': 'Wasser_1', 'id': '28-0000003409c8', 'active': True}, 
-    {'name': 'Wasser_2',  'id': '28-00000036562b',     'active': True},
-    {'name': 'Wasser_3',  'id': '28-00000035b0fc',     'active': True},
-    {'name': 'Wasser_4',  'id': '28-000000388e89',     'active': True},
+    {'name': 'Aquarium_Wasser', 'id': '28-3c01d6076e0a', 'active': True}, 
+    {'name': 'Reserve_Wasser',  'id': 'PLATZHALTER',     'active': False},
 ]
 
 # =================================================================
-#  SYSTEM SETUP
+#  SYSTEM SETUP & VARS
 # =================================================================
 
-# I2C Bus initialisieren (Port 1 ist Standard beim Pi)
 try:
     bus = smbus2.SMBus(1)
 except Exception:
-    print("ACHTUNG: I2C Bus konnte nicht geöffnet werden. (raspi-config geprüft?)")
+    print("ACHTUNG: I2C Bus Fehler.")
 
-# 1-Wire Setup (für DS18B20)
 os.system('modprobe w1-gpio')
 os.system('modprobe w1-therm')
 base_dir = '/sys/bus/w1/devices/'
 
 if not os.path.exists(LOG_DIR):
     os.makedirs(LOG_DIR)
+
+# Speicher für Delta-Vergleich
+letzte_werte = {} 
+letzter_speicher_zeitpunkt = 0
 
 # =================================================================
 #  FUNKTIONEN
@@ -60,39 +63,27 @@ def get_current_filename():
 def check_and_write_header(filename):
     if not os.path.exists(filename):
         header = ['Timestamp']
-        
-        # Header für BME280 (Temp + Hum + Druck)
         for sens in BME_CONFIG:
             if sens['active']:
                 header.append(f"{sens['name']}_Temp")
                 header.append(f"{sens['name']}_Hum")
                 header.append(f"{sens['name']}_Press")
-        
-        # Header für DS18B20 (Nur Temp)
         for sens in DS_CONFIG:
             if sens['active']:
                 header.append(f"{sens['name']}_Temp")
-                
         with open(filename, 'w', newline='') as f:
             writer = csv.writer(f, delimiter=';')
             writer.writerow(header)
 
 def get_bme280_value(address):
-    """Liest den BME280 über I2C aus"""
     try:
-        # Kalibrierungsdaten laden (sollte man eigentlich cachen, aber so ist es sicherer bei Wechseln)
-        calibration_params = bme280.load_calibration_params(bus, address)
-        
-        # Messen
-        data = bme280.sample(bus, address, calibration_params)
-        
-        # Werte extrahieren
+        cal = bme280.load_calibration_params(bus, address)
+        data = bme280.sample(bus, address, cal)
         return data.temperature, data.humidity, data.pressure
     except Exception:
         return None, None, None
 
 def get_ds18b20_value(sensor_id):
-    """Liest den wasserdichten Sensor aus dem System-Pfad"""
     device_file = base_dir + sensor_id + '/w1_slave'
     try:
         if not os.path.exists(device_file): return None
@@ -104,53 +95,125 @@ def get_ds18b20_value(sensor_id):
     except: return None
     return None
 
+def check_delta(name, wert, typ):
+    """Prüft, ob sich der Wert signifikant geändert hat"""
+    global letzte_werte
+    
+    key = f"{name}_{typ}" # Z.B. "Terrarium_Innen_Temp"
+    alt = letzte_werte.get(key)
+    
+    # Update den letzten Wert immer für den nächsten Vergleich
+    if wert is not None:
+        # Wenn wir noch gar keinen alten Wert haben -> Änderung!
+        if alt is None:
+            return True
+            
+        diff = abs(wert - alt)
+        
+        if typ == 'Temp' and diff >= DELTA_TEMP: return True
+        if typ == 'Hum' and diff >= DELTA_HUM: return True
+        if typ == 'Press' and diff >= DELTA_PRESS: return True
+        
+    return False
+
+def update_letzte_werte(aktuelle_messung):
+    """Speichert die aktuellen Werte als 'Alt' für die nächste Runde"""
+    global letzte_werte
+    # Wir kopieren einfach alles ins Gedächtnis
+    for key, value in aktuelle_messung.items():
+        if value is not None:
+            letzte_werte[key] = value
+
 # =================================================================
 #  HAUPTPROGRAMM
 # =================================================================
 
-print("Starte Master-System (BME280 + DS18B20)...")
+print("Starte Delta-Logging System...")
 print(f"Log-Ordner: {LOG_DIR}/")
+print(f"Schwellwerte: {DELTA_TEMP}°C | {DELTA_HUM}% | {DELTA_PRESS}hPa")
 
 while True:
     try:
         aktuelle_datei = get_current_filename()
         check_and_write_header(aktuelle_datei)
         
+        jetzt = time.time()
         timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
-        csv_row = [timestamp]
         
+        # Datensammler für diese Runde
+        csv_row = [timestamp]
+        messwerte_dieser_runde = {} # Zum Vergleich nötig
+        
+        speichern_noetig = False
+        grund_fuer_save = ""
+
         print("-" * 60)
         print(f"Messung: {timestamp}")
 
-        # 1. BME280 (I2C)
+        # --- 1. MESSEN (BME280) ---
         for sens in BME_CONFIG:
             if sens['active']:
                 t, h, p = get_bme280_value(sens['addr'])
+                
+                # Terminal Ausgabe
                 if t is not None:
                     print(f"  > {sens['name']:<15}: {t:>5.1f}°C  {h:>3.0f}%  {p:>4.0f}hPa")
                     csv_row.append(f"{t:.1f}".replace('.', ','))
                     csv_row.append(f"{h:.0f}".replace('.', ','))
                     csv_row.append(f"{p:.0f}".replace('.', ','))
+                    
+                    # Werte merken für Delta Check
+                    messwerte_dieser_runde[f"{sens['name']}_Temp"] = t
+                    messwerte_dieser_runde[f"{sens['name']}_Hum"] = h
+                    messwerte_dieser_runde[f"{sens['name']}_Press"] = p
+                    
+                    # Checken ob Änderung groß genug
+                    if check_delta(sens['name'], t, 'Temp'): speichern_noetig = True
+                    if check_delta(sens['name'], h, 'Hum'):  speichern_noetig = True
+                    
                 else:
                     print(f"  > {sens['name']:<15}: -- Fehler --")
                     csv_row.append(""); csv_row.append(""); csv_row.append("")
 
-        # 2. DS18B20 (Wasser)
+        # --- 2. MESSEN (DS18B20) ---
         for sens in DS_CONFIG:
             if sens['active']:
                 t = get_ds18b20_value(sens['id'])
+                
                 if t is not None:
                     print(f"  > {sens['name']:<15}: {t:>5.1f}°C")
                     csv_row.append(f"{t:.1f}".replace('.', ','))
+                    
+                    messwerte_dieser_runde[f"{sens['name']}_Temp"] = t
+                    if check_delta(sens['name'], t, 'Temp'): speichern_noetig = True
+                    
                 else:
                     print(f"  > {sens['name']:<15}: -- Fehler --")
                     csv_row.append("")
 
-        # Speichern
-        with open(aktuelle_datei, 'a', newline='') as f:
-            writer = csv.writer(f, delimiter=';')
-            writer.writerow(csv_row)
-        print("  -> Gespeichert.")
+        # --- 3. ENTSCHEIDUNG: SPEICHERN? ---
+        
+        # Heartbeat Check (Ist die letzte Speicherung lange her?)
+        zeit_seit_save = jetzt - letzter_speicher_zeitpunkt
+        if zeit_seit_save >= FORCE_LOG_INTERVAL:
+            speichern_noetig = True
+            grund_fuer_save = "(Zeitablauf)"
+        elif speichern_noetig:
+            grund_fuer_save = "(Delta erkannt)"
+
+        if speichern_noetig:
+            # Ab in die CSV
+            with open(aktuelle_datei, 'a', newline='') as f:
+                writer = csv.writer(f, delimiter=';')
+                writer.writerow(csv_row)
+            
+            print(f"  -> [GESPEICHERT] {grund_fuer_save}")
+            
+            # Gedächtnis updaten & Timer resetten
+            update_letzte_werte(messwerte_dieser_runde)
+            letzter_speicher_zeitpunkt = jetzt
+        else:
+            print(f"  -> [Nicht gespeichert] Änderungen zu klein.")
 
     except Exception as e:
         print(f"HAUPTFEHLER: {e}")
