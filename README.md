@@ -1,6 +1,6 @@
-piGrow
+# **piGrow**
 
-Monitoring von Hydroponischen Systemen. 
+Monitoring von hydroponischen Systemen. 
 
 Features:   
 * Deltalogging,  
@@ -29,22 +29,18 @@ graph LR
     B -->|Python Skript| D(Daten)
     D --> E{InfluxDB} 
     D --> F(CSV)
+    F -->|lokal|
     E --> G[Grafana Dashboard]
     User((User)) -->|Browser| G
 ```
 
 ```markdown
-### Pin-Belegung (I2C & 1-Wire)
-
-
-| Schnittstelle | Physischer Pin | GPIO Name | Funktion | Kabel-Farbe (Üblich) |
-| :--- | :---: | :---: | :--- | :--- |
-| **I2C** | **3** | GPIO 2 | **SDA** (Daten BME280) | 🔵 Blau/Grün |
-| **I2C** | **5** | GPIO 3 | **SCL** (Takt BME280) | 🟡 Gelb |
-| **GND** | **6** | Ground | Masse (-) | ⚫ Schwarz |
-| **1-Wire** | **11** | GPIO 17 | **Data** (DS18B20) | ⚪ Weiß/Gelb |
-
-> **Hinweis:** Der 4.7kΩ Widerstand für den DS18B20 muss zwischen **Pin 1 (3.3V)**
+### Pin-Belegung (I2C & 1-Wire) 
+PIN 06  ->  GND     ->  Ground
+PIN 11  ->  1Wire   ->  GPIO17 
+PIN 03  ->  I2C     ->  GPIO2-SDA
+PIN 05  ->  I2C     ->  GPIO3-SDL
+> **Hinweis:** Der 4.7kΩ Widerstand für den DS18B20 muss zwischen **Pin 1 (3.3V)** 
 ```
 
 **Installation (Repository klonen):**	
@@ -70,12 +66,12 @@ sudo cp wetterstation.service.example /etc/systemd/system/wetterstation.service
 sudo systemctl enable --now wetterstation.service
 ```
 
-**Grafana Import:** 
+**Grafana Import:**  
 Importiere die Datei dashboard.json in Grafana, um das fertige Layout zu erhalten.
 
 **1Wire Setup**
 ```bash
-   sudo nano /boot/firmware/config.txt 
+sudo nano /boot/firmware/config.txt 
 ``` 
 Beispiel für GPIO 17 (Pin 11): 
 
@@ -85,7 +81,9 @@ dtoverlay=w1-gpio,gpiopin=17
 
 **I2C Setup**
 ```bash
-   sudo raspi-config
+sudo raspi-config
 ```
-(3) Interface Options
+```
+(3) Interface Options 
 |__(I5) I2C -> Enable
+```
