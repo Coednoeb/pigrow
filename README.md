@@ -20,7 +20,7 @@ graph LR
     B -->|Python Skript| D{InfluxDB}
     D -->|Daten| E[Grafana Dashboard]
     User((Du)) -->|Browser| E
-
+```
 
 Installation (Repository klonen):	
     		
