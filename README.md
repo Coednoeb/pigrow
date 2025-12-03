@@ -1,37 +1,41 @@
 piGrow
 
-Monitoring von Hydroponischen Systemen.
+Monitoring von Hydroponischen Systemen. 
 
-Features:   +Deltalogging, 
-            +Hybridlogging: InfluxDB für die Echtzeitabfrage über Grafana.
-                            lokale csv-Logdateien werden parallel gespeichert.
-            +Auslesen von: Temperatursensor (DS18b20) 
-                          Luftfeuchtigkeit (BME280)
+Features:   
+* Deltalogging,  
+* Hybridlogging: 
+    * InfluxDB für die Echtzeitabfrage über Grafana. 
+    * lokale csv-Logdateien werden parallel gespeichert. 
+* Auslesen von: 
+    * Temperatursensor (DS18b20) 
+    * Luftfeuchtigkeit (BME280) 
 
-HW: RaspberryPi Zero 2W 
-    DS18b20 (1Wire)
-    BME280 (I2C)
+HW: 
+* RaspberryPi Zero 2W 
+* DS18b20 (1Wire) 
+* BME280 (I2C) 
 
-SW: Python3
-    InfluxDB (1.8)
-    Grafana
-^
+SW: 
+* Python3 
+* InfluxDB (1.8) 
+* Grafana
+
+
 ```mermaid
-graph TD
-    Sensors["Sensoren (BME280 / DS18B20)"] -->|I2C & 1-Wire| Pi("Raspberry Pi Zero 2W")
-    
-    Pi -->|"Python Skript"| Influx[("InfluxDB")]
-    Pi -->|"Python Skript"| CSV{{"Tägliche CSV Datei"}}
-    
-    Influx -->|Echtzeitabfrage| Grafana["Grafana Dashboard"]
-    CSV -.->|"Langzeitspeicherung / Backup"| User(("Du"))
-    Grafana -->|Browser| User
+graph LR
+    A[BME280 Sensor] -->|I2C| B(Raspberry Pi Zero 2W)
+    C[DS18B20 Sensor] -->|1-Wire| B
+    B -->|Python Skript| D(Daten)
+    D --> E{InfluxDB} 
+    D --> F(CSV)
+    E --> G[Grafana Dashboard]
+    User((User)) -->|Browser| G
 ```
+
 ```markdown
 ### Pin-Belegung (I2C & 1-Wire)
 
-Hier sind die **physischen Pins** am Raspberry Pi Header, die du verbinden musst.
-*(Zählung: Pin 1 ist der eckige Lötpunkt, ungerade Zahlen innen, gerade außen).*
 
 | Schnittstelle | Physischer Pin | GPIO Name | Funktion | Kabel-Farbe (Üblich) |
 | :--- | :---: | :---: | :--- | :--- |
@@ -42,6 +46,7 @@ Hier sind die **physischen Pins** am Raspberry Pi Header, die du verbinden musst
 
 > **Hinweis:** Der 4.7kΩ Widerstand für den DS18B20 muss zwischen **Pin 1 (3.3V)**
 ```
+
 **Installation (Repository klonen):**	
 ```bash    		
 git clone [https://github.com/DEIN_USER/pigrow.git](https://github.com/DEIN_USER/pigrow.git)
@@ -65,15 +70,18 @@ sudo cp wetterstation.service.example /etc/systemd/system/wetterstation.service
 sudo systemctl enable --now wetterstation.service
 ```
 
-**Grafana Import:**
+**Grafana Import:** 
 Importiere die Datei dashboard.json in Grafana, um das fertige Layout zu erhalten.
 
 **1Wire Setup**
 ```bash
-   sudo nano /boot/firmware/config.txt
+   sudo nano /boot/firmware/config.txt 
+``` 
+Beispiel für GPIO 17 (Pin 11): 
+
 ```
-# Beispiel für GPIO 17 (Pin 11):
 dtoverlay=w1-gpio,gpiopin=17 
+```
 
 **I2C Setup**
 ```bash
