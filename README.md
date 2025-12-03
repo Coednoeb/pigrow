@@ -13,7 +13,7 @@ Pinbelegung:
 PIN 11 - DS18b20 (1Wire)
 PIN YX - BME280 (I2C)
 
-
+```mermaid
 graph LR
     A[BME280 Sensor] -->|I2C| B(Raspberry Pi Zero 2W)
     C[DS18B20 Sensor] -->|1-Wire| B
