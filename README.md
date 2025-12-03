@@ -70,7 +70,7 @@ sudo systemctl enable --now wetterstation.service
 **Grafana Import:**  
 Importiere die Datei dashboard.json in Grafana, um das fertige Layout zu erhalten.
 
-**1Wire Setup(*)**
+**1Wire Setup:**
 ```bash
 sudo nano /boot/firmware/config.txt 
 ``` 
@@ -80,16 +80,16 @@ Beispiel für GPIO 17 (Pin 11):
 dtoverlay=w1-gpio,gpiopin=17 
 ```
 
-**I2C Setup(*)**
+**I2C Setup:**
 ```bash
 sudo raspi-config
 ```
 ```
 (3) Interface Options 
-|__(I5) I2C -> Enable
+|__(I5) I2C -> Enable 
 ```
 
-**(*)Reboot durchführen**
+**Reboot durchführen:**
 ```bash
-sudo reboot 
-``` 
+sudo reboot
+```
