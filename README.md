@@ -28,7 +28,7 @@ graph LR
     C[DS18B20 Sensor] -->|1-Wire| B
     B -->|Python Skript| D(Daten)
     D --> E{InfluxDB} 
-    D --> F(CSV)
+    D --> F(CSV-backup)
     E --> G[Grafana Dashboard]
     User((User)) -->|Browser| G
 ```
