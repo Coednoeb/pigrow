@@ -27,10 +27,9 @@ graph LR
     A[BME280 Sensor] -->|I2C| B(Raspberry Pi Zero 2W)
     C[DS18B20 Sensor] -->|1-Wire| B
     B -->|Python Skript| D(Daten)
-    D --> E{InfluxDB} 
+    D --> E{InfluxDB} --> G[Grafana Dashboard]
     D --> F(CSV)
     F -->|lokal|
-    E --> G[Grafana Dashboard]
     User((User)) -->|Browser| G
 ```
 
