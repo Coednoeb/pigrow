@@ -1,0 +1,19 @@
+[Unit]
+Description=PiGrow Wetterstation Service
+# Warten, bis Netzwerk und (später) InfluxDB da sind
+After=network.target influxdb.service
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/Projekte/DHT_22
+
+# WICHTIG: Wir nutzen das Python aus deiner virtuellen Umgebung!
+ExecStart=/home/pi/Projekte/DHT_22/myenv/bin/python3 sensor_master.py
+
+# Startet das Skript neu, falls es mal abstürzt (z.B. nach 10 Sekunden)
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

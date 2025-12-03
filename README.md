@@ -1,3 +1,8 @@
+piGrow
+
+Monitoring von Hydroponischen Systemen.
+HW: RaspberryPi Zero 2W, DS18b20, BME280
+
 hier stehen bald schlaue sachen
 kleine änderung
 
