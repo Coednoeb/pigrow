@@ -3,7 +3,7 @@
 Monitoring von hydroponischen Systemen. 
 
 Features:   
-* Deltalogging,  
+* Deltalogging  
 * Hybridlogging: 
     * InfluxDB für die Echtzeitabfrage über Grafana. 
     * lokale csv-Logdateien werden parallel gespeichert. 
@@ -11,10 +11,12 @@ Features:
     * Temperatursensor (DS18b20) 
     * Luftfeuchtigkeit (BME280) 
 
+
 HW: 
 * RaspberryPi Zero 2W 
 * DS18b20 (1Wire) 
 * BME280 (I2C) 
+
 
 SW: 
 * Python3 
@@ -39,7 +41,7 @@ PIN 06  ->  GND     ->  Ground
 PIN 11  ->  1Wire   ->  GPIO17 
 PIN 03  ->  I2C     ->  GPIO2-SDA
 PIN 05  ->  I2C     ->  GPIO3-SDL
-> **Hinweis:** Der 4.7kΩ Widerstand für den DS18B20 muss zwischen **Pin 1 (3.3V)** 
+> **Hinweis:** Der 4.7kΩ Widerstand für den DS18B20 muss zwischen **Vcc (3.3V)** und **Datenpin** 
 ```
 
 **Installation (Repository klonen):**	
