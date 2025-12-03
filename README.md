@@ -79,7 +79,9 @@ Beispiel für GPIO 17 (Pin 11):
 ```
 dtoverlay=w1-gpio,gpiopin=17 
 ```
-
+```bash
+sudo reboot 
+``` 
 **I2C Setup**
 ```bash
 sudo raspi-config
@@ -88,3 +90,6 @@ sudo raspi-config
 (3) Interface Options 
 |__(I5) I2C -> Enable
 ```
+```bash
+sudo reboot 
+``` 
