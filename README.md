@@ -41,7 +41,7 @@ Hier sind die **physischen Pins** am Raspberry Pi Header, die du verbinden musst
 | **1-Wire** | **11** | GPIO 17 | **Data** (DS18B20) | ⚪ Weiß/Gelb |
 
 > **Hinweis:** Der 4.7kΩ Widerstand für den DS18B20 muss zwischen **Pin 1 (3.3V)**
-
+```
 **Installation (Repository klonen):**	
 ```bash    		
 git clone [https://github.com/DEIN_USER/pigrow.git](https://github.com/DEIN_USER/pigrow.git)
