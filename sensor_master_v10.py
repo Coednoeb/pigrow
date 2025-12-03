@@ -10,9 +10,9 @@ from influxdb import InfluxDBClient # NEU: Die Bibliothek laden
 # =================================================================
 
 LOG_DIR = 'logs'
-MESS_INTERVALL = 60 # Wir erhöhen auf 60 Sekunden (Pi Zero schonen)
+MESS_INTERVALL = 60 # Messintervall festlegen (in Sekunden)
 
-# --- NEU: InfluxDB Einstellungen ---
+# --- InfluxDB Einstellungen ---
 INFLUX_HOST = 'localhost'
 INFLUX_PORT = 8086
 INFLUX_DB   = 'hydro' # Den Namen haben wir vorhin angelegt
@@ -50,11 +50,11 @@ base_dir = '/sys/bus/w1/devices/'
 if not os.path.exists(LOG_DIR):
     os.makedirs(LOG_DIR)
 
-# NEU: Verbindung zur Datenbank herstellen
+# Verbindung zur Datenbank herstellen
 db_client = None
 try:
     db_client = InfluxDBClient(host=INFLUX_HOST, port=INFLUX_PORT)
-    # Wir prüfen, ob die DB existiert, sonst erstellen wir sie
+    # überprüfen, ob die Datenbank existiert, sonst anlegen 
     dbs = db_client.get_list_database()
     if not any(db['name'] == INFLUX_DB for db in dbs):
         db_client.create_database(INFLUX_DB)
@@ -98,9 +98,9 @@ def write_to_influx(sensor_name, temp=None, hum=None, press=None):
     # Wir bauen das Datenpaket ("JSON Body")
     json_body = [
         {
-            "measurement": "klima_daten", # So heißt die Tabelle in der DB
+            "measurement": "klima_daten", # Name der Tabelle in der DB
             "tags": {
-                "sensor": sensor_name,    # Damit wir in Grafana filtern können
+                "sensor": sensor_name,    # Filtermöglichkeit in Grafana  
             },
             "fields": {}
         }
@@ -183,7 +183,7 @@ while True:
                     print(f"  > {sens['name']:<15}: {t:>5.1f}°C")
                     csv_row.append(f"{t:.1f}".replace('.', ','))
                     
-                    # NEU: An InfluxDB senden (nur Temp)
+                    # An InfluxDB senden (nur Temp)
                     write_to_influx(sens['name'], temp=t)
                 else:
                     print(f"  > {sens['name']:<15}: -- Fehler --")

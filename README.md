@@ -1,6 +1,13 @@
 piGrow
 
 Monitoring von Hydroponischen Systemen.
+Features:   Deltalogging, 
+            Hybridlogging: InfluxDB für die Echtzeitabfrage über Grafana.
+                           lokale csv-Logdateien werden parallel gespeichert.
+
+            Auslesen von: Temperatursensor (DS18b20) 
+                          Luftfeuchtigkeit (BME280)
+
 HW: RaspberryPi Zero 2W 
     DS18b20 (1Wire)
     BME280 (I2C)
@@ -14,12 +21,15 @@ PIN 11 - DS18b20 (1Wire)
 PIN YX - BME280 (I2C)
 
 ```mermaid
-graph LR
-    A[BME280 Sensor] -->|I2C| B(Raspberry Pi Zero 2W)
-    C[DS18B20 Sensor] -->|1-Wire| B
-    B -->|Python Skript| D{InfluxDB}
-    D -->|Daten| E[Grafana Dashboard]
-    User((Du)) -->|Browser| E
+graph TD
+    Sensors[Sensoren (BME280 / DS18B20)] -->|I2C & 1-Wire| Pi(Raspberry Pi Zero 2W)
+    
+    Pi -->|Python Skript| Influx[(InfluxDB)]
+    Pi -->|Python Skript| CSV{{Tägliche CSV Datei}}
+    
+    Influx -->|Echtzeitabfrage| Grafana[Grafana Dashboard]
+    CSV -.->|tägliche Erstellung / Backup| User((User))
+    Grafana -->|Browser| User
 ```
 
 Installation (Repository klonen):	
