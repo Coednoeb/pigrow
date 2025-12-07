@@ -19,8 +19,8 @@ INFLUX_DB   = 'hydro' # Den Namen haben wir vorhin angelegt
 
 # --- 1. BME280 Sensoren (I2C) ---
 BME_CONFIG = [
-    {'name': 'Terrarium_Innen', 'addr': 0x76, 'bus': 1, 'active': True},  
-    {'name': 'Zweiter_BME',     'addr': 0x77, 'bus': 1, 'active': False},
+    {'name': 'RLF_76', 'addr': 0x76, 'bus': 1, 'active': True},  
+    {'name': 'RLF_77',     'addr': 0x77, 'bus': 1, 'active': False},
 ]
 
 # --- 2. DS18B20 Sensoren (Wasserdicht) ---
