@@ -221,7 +221,6 @@ while True:
                         temp_off = WIRELESS_PLUG['temperatur_control']['ausschalten_bei']
                         
                         if sens['name'] == control_sensor:
-                            global plug_is_on
                             if t <= temp_on and not plug_is_on:
                                 print(f"  -> Steckdose EIN ({t}°C ≤ {temp_on}°C)")
                                 control_wireless_plug('on')
