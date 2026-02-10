@@ -1,0 +1,52 @@
+# =================================================================
+#  PIGROW KONFIGURATION
+# =================================================================
+
+# Allgemeine Einstellungen
+system:
+  log_dir: 'logs'
+  mess_intervall: 300  # Messintervall in Sekunden
+
+# InfluxDB Einstellungen
+influxdb:
+  host: 'localhost'
+  port: 8086
+  database: 'hydro'
+
+# BME280 Sensoren (I2C)
+bme280_sensoren:
+  - name: 'RLF_76'
+    addr: 0x76
+    bus: 1
+    active: true
+  - name: 'RLF_77'
+    addr: 0x77
+    bus: 1
+    active: false
+
+# DS18B20 Sensoren (1-Wire/Wasserdicht)
+ds18b20_sensoren:
+  - name: 'Wasser_1'
+    id: '28-0000003409c8'
+    active: true
+  - name: 'Wasser_2'
+    id: '28-00000036562b'
+    active: true
+  - name: 'Wasser_3'
+    id: '28-00000035b0fc'
+    active: true
+  - name: 'Wasser_4'
+    id: '28-000000388e89'
+    active: true
+
+# Wireless Plug Einstellungen
+wireless_plug:
+  ip: '192.168.1.100'
+  port: 80
+  timeout: 5
+  # Temperaturgesteuerte Schaltung
+  temperatur_control:
+    enabled: true
+    sensor: 'Wasser_1'      # Welcher Sensor steuert die Steckdose?
+    einschalten_bei: 19.5   # Einschalten bei dieser Temperatur (°C)
+    ausschalten_bei: 21.5   # Ausschalten bei dieser Temperatur (°C)
