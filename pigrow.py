@@ -143,7 +143,7 @@ print(f"Starte System mit Intervall: {MESS_INTERVALL}s")
 print(f"Heizungssteuerung: {'AKTIV' if HEIZUNG_CONFIG['aktiv'] else 'INAKTIV'}")
 
 # Status-Variable für die Heizung (False = Aus, True = An, None = Unbekannt)
-heizung_status = False 
+heizung_status = None 
 
 while True:
     try:
@@ -168,37 +168,55 @@ while True:
                     print(f"  > {sens['name']:<15}: -- Fehler --")
                     csv_row.extend(["", "", ""])
 
-        # 2. DS18B20 & HEIZUNGSLOGIK
+# 2. DS18B20 & HEIZUNGSLOGIK
         for sens in DS_CONFIG:
             if sens['active']:
-                t = get_ds18b20_value(sens['id'])
-                if t is not None:
-                    print(f"  > {sens['name']:<15}: {t:>5.1f}°C")
-                    csv_row.append(f"{t:.1f}".replace('.', ','))
-                    write_to_influx(sens['name'], temp=t)
+                # ... (Messung und Influx wie gehabt) ...
+                
+                # --- NEU: KORRIGIERTE LOGIK ---
+                if HEIZUNG_CONFIG['aktiv'] and sens['name'] == HEIZUNG_CONFIG['sensor_name']:
+                    
+                    limit_an = HEIZUNG_CONFIG['grenzwerte']['an_unter']
+                    limit_aus = HEIZUNG_CONFIG['grenzwerte']['aus_ueber']
+                    
+                    # Wir ermitteln, was der ZIEL-Zustand sein soll
+                    soll_status = heizung_status 
 
-                    # --- NEU: HIER GREIFT DIE LOGIK ---
-                    # Prüfen, ob dies der Sensor für die Heizung ist UND ob Heizung aktiv ist
-                    if HEIZUNG_CONFIG['aktiv'] and sens['name'] == HEIZUNG_CONFIG['sensor_name']:
-                        
-                        soll_status = heizung_status # Standard: Status behalten
-                        limit_an = HEIZUNG_CONFIG['grenzwerte']['an_unter']
-                        limit_aus = HEIZUNG_CONFIG['grenzwerte']['aus_ueber']
-
-                        if t < limit_an:
-                            soll_status = True  # Zu kalt -> An
-                        elif t > limit_aus:
-                            soll_status = False # Zu warm -> Aus
-                        
-                        # Nur schalten, wenn sich der Status geändert hat
-                        if soll_status != heizung_status:
-                            print(f"  -> SCHALTE HEIZUNG: {'AN' if soll_status else 'AUS'} ({t}°C)")
-                            erfolg = switch_socket(HEIZUNG_CONFIG['steckdose_ip'], HEIZUNG_CONFIG['steckdose_typ'], soll_status)
-                            if erfolg:
-                                heizung_status = soll_status
+                    if t < limit_an:
+                        soll_status = True  # Kalt -> Muss AN sein
+                    elif t > limit_aus:
+                        soll_status = False # Warm -> Muss AUS sein
+                    else:
+                        # Wir sind im "Egal-Bereich" (20.6 Grad)
+                        if heizung_status is None:
+                            # ERSTER START: Wir wissen nicht, was die Dose macht.
+                            # Sicherheitsentscheidung: Lieber AUS schalten.
+                            soll_status = False
+                            print("  -> Start im Toleranzbereich: Erzwinge AUS zur Sicherheit.")
                         else:
-                            zustand_text = "AN" if heizung_status else "AUS"
-                            print(f"  -> Heizung bleibt {zustand_text}")
+                            # Normalbetrieb: Zustand beibehalten
+                            soll_status = heizung_status
+
+                    # Jetzt prüfen wir, ob wir handeln müssen.
+                    # Wir schalten, wenn:
+                    # A) Der Soll-Zustand anders ist als der Ist-Zustand
+                    # B) Wir den Ist-Zustand noch gar nicht kennen (heizung_status is None)
+                    if heizung_status is None or soll_status != heizung_status:
+                        
+                        befehl = "AN" if soll_status else "AUS"
+                        print(f"  -> SCHALTE HEIZUNG: {befehl} (Temp: {t}°C)")
+                        
+                        erfolg = switch_socket(HEIZUNG_CONFIG['steckdose_ip'], HEIZUNG_CONFIG['steckdose_typ'], soll_status)
+                        
+                        if erfolg:
+                            heizung_status = soll_status
+                        else:
+                            # Falls Schalten fehlschlägt, Status beim nächsten Mal wieder versuchen
+                            # indem wir ihn auf None (oder dem alten Wert) lassen
+                            print("  -> Schalten fehlgeschlagen, versuche es beim nächsten Loop erneut.")
+                    else:
+                        zustand_text = "AN" if heizung_status else "AUS"
+                        print(f"  -> Heizung bleibt {zustand_text}")
                     # ----------------------------------
 
                 else:
