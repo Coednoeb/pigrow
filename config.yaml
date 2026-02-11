@@ -35,3 +35,13 @@ ds_sensors:
   - name: "Wasser_4"
     id: "28-000000388e89"
     active: true
+
+# NEU: Heizungssteuerung
+heizung:
+  aktiv: true
+  sensor_name: "Wasser_1"   # Muss exakt einem Namen aus ds_sensors entsprechen!
+  steckdose_ip: "192.168.8.210"
+  steckdose_typ: "tasmota"      # "shelly" oder "tasmota"
+  grenzwerte:
+    an_unter: 19.5             # Heizen starten
+    aus_ueber: 21.0            # Heizen stoppen

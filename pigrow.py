@@ -3,7 +3,8 @@ import os
 import csv
 import smbus2
 import bme280
-import yaml  # NEU: Um YAML zu lesen
+import yaml
+import requests  # NEU: Für die HTTP-Steuerung der Steckdose
 from influxdb import InfluxDBClient
 
 # =================================================================
@@ -28,11 +29,13 @@ MEASUREMENT = config['influxdb']['measurement_name']
 BME_CONFIG = config['bme_sensors']
 DS_CONFIG = config['ds_sensors']
 
+# NEU: Heizungs-Konfiguration laden
+HEIZUNG_CONFIG = config.get('heizung', {'aktiv': False}) 
+
 # =================================================================
 #  SYSTEM SETUP
 # =================================================================
 
-# I2C Bus initialisieren (nimmt Bus-Nummer vom ersten aktiven Sensor oder Standard 1)
 try:
     bus_nr = BME_CONFIG[0]['bus'] if BME_CONFIG else 1
     bus = smbus2.SMBus(bus_nr)
@@ -46,14 +49,12 @@ base_dir = '/sys/bus/w1/devices/'
 if not os.path.exists(LOG_DIR):
     os.makedirs(LOG_DIR)
 
-# Verbindung zur Datenbank
 db_client = None
 try:
     db_client = InfluxDBClient(host=INFLUX_HOST, port=INFLUX_PORT)
     dbs = db_client.get_list_database()
     if not any(db['name'] == INFLUX_DB for db in dbs):
         db_client.create_database(INFLUX_DB)
-        print(f"Datenbank '{INFLUX_DB}' erstellt.")
     db_client.switch_database(INFLUX_DB)
     print("Verbindung zu InfluxDB hergestellt.")
 except Exception as e:
@@ -76,23 +77,21 @@ def check_and_write_header(filename):
         for sens in DS_CONFIG:
             if sens['active']:
                 header.append(f"{sens['name']}_Temp")
+        # Optional: Status der Heizung auch in CSV aufnehmen? Hier header.append("Heizung")
         with open(filename, 'w', newline='') as f:
             writer = csv.writer(f, delimiter=';')
             writer.writerow(header)
 
 def write_to_influx(sensor_name, temp=None, hum=None, press=None):
     if db_client is None: return
-    
     json_body = [{
         "measurement": MEASUREMENT,
         "tags": {"sensor": sensor_name},
         "fields": {}
     }]
-
     if temp is not None: json_body[0]["fields"]["temperature"] = float(temp)
     if hum is not None: json_body[0]["fields"]["humidity"] = float(hum)
     if press is not None: json_body[0]["fields"]["pressure"] = float(press)
-
     if json_body[0]["fields"]:
         try:
             db_client.write_points(json_body)
@@ -118,11 +117,33 @@ def get_ds18b20_value(sensor_id):
     except: return None
     return None
 
+# NEU: Funktion zum Schalten der Steckdose
+def switch_socket(ip, type, turn_on):
+    try:
+        if type == "shelly":
+            cmd = "on" if turn_on else "off"
+            url = f"http://{ip}/relay/0?turn={cmd}"
+        elif type == "tasmota":
+            cmd = "On" if turn_on else "Off"
+            url = f"http://{ip}/cm?cmnd=Power%20{cmd}"
+        else:
+            return False
+
+        requests.get(url, timeout=2) # Fire and forget, kurzer Timeout
+        return True
+    except Exception as e:
+        print(f"  -> FEHLER Steckdose ({ip}): {e}")
+        return False
+
 # =================================================================
 #  HAUPTPROGRAMM
 # =================================================================
 
 print(f"Starte System mit Intervall: {MESS_INTERVALL}s")
+print(f"Heizungssteuerung: {'AKTIV' if HEIZUNG_CONFIG['aktiv'] else 'INAKTIV'}")
+
+# Status-Variable für die Heizung (False = Aus, True = An, None = Unbekannt)
+heizung_status = False 
 
 while True:
     try:
@@ -147,7 +168,7 @@ while True:
                     print(f"  > {sens['name']:<15}: -- Fehler --")
                     csv_row.extend(["", "", ""])
 
-        # 2. DS18B20
+        # 2. DS18B20 & HEIZUNGSLOGIK
         for sens in DS_CONFIG:
             if sens['active']:
                 t = get_ds18b20_value(sens['id'])
@@ -155,6 +176,31 @@ while True:
                     print(f"  > {sens['name']:<15}: {t:>5.1f}°C")
                     csv_row.append(f"{t:.1f}".replace('.', ','))
                     write_to_influx(sens['name'], temp=t)
+
+                    # --- NEU: HIER GREIFT DIE LOGIK ---
+                    # Prüfen, ob dies der Sensor für die Heizung ist UND ob Heizung aktiv ist
+                    if HEIZUNG_CONFIG['aktiv'] and sens['name'] == HEIZUNG_CONFIG['sensor_name']:
+                        
+                        soll_status = heizung_status # Standard: Status behalten
+                        limit_an = HEIZUNG_CONFIG['grenzwerte']['an_unter']
+                        limit_aus = HEIZUNG_CONFIG['grenzwerte']['aus_ueber']
+
+                        if t < limit_an:
+                            soll_status = True  # Zu kalt -> An
+                        elif t > limit_aus:
+                            soll_status = False # Zu warm -> Aus
+                        
+                        # Nur schalten, wenn sich der Status geändert hat
+                        if soll_status != heizung_status:
+                            print(f"  -> SCHALTE HEIZUNG: {'AN' if soll_status else 'AUS'} ({t}°C)")
+                            erfolg = switch_socket(HEIZUNG_CONFIG['steckdose_ip'], HEIZUNG_CONFIG['steckdose_typ'], soll_status)
+                            if erfolg:
+                                heizung_status = soll_status
+                        else:
+                            zustand_text = "AN" if heizung_status else "AUS"
+                            print(f"  -> Heizung bleibt {zustand_text}")
+                    # ----------------------------------
+
                 else:
                     print(f"  > {sens['name']:<15}: -- Fehler --")
                     csv_row.append("")
