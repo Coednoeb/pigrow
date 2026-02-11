@@ -179,53 +179,58 @@ while True:
                     csv_row.append(f"{t:.1f}".replace('.', ','))
                     write_to_influx(sens['name'], temp=t)
 
-                    # --- HEIZUNGSLOGIK ---
-                    # 1. Prüfen: Ist Heizung aktiv und ist es der richtige Sensor?
+                    # --- HEIZUNGSLOGIK (Priorität: Zieltemperatur erreichen) ---
+                    # Prüfen, ob dies der Sensor für die Heizung ist UND ob Heizung aktiv ist
                     if HEIZUNG_CONFIG.get('aktiv') and sens['name'] == HEIZUNG_CONFIG['sensor_name']:
                         
-                        limit_an = HEIZUNG_CONFIG['grenzwerte']['an_unter']
-                        limit_aus = HEIZUNG_CONFIG['grenzwerte']['aus_ueber']
+                        limit_an = HEIZUNG_CONFIG['grenzwerte']['an_unter']    # 19.5
+                        limit_aus = HEIZUNG_CONFIG['grenzwerte']['aus_ueber']   # 21.0
                         
-                        # Ziel-Zustand ermitteln
-                        soll_status = heizung_status 
+                        # Wir ermitteln den GEWÜNSCHTEN Zustand
+                        soll_status = heizung_status # Standard: Nichts ändern
 
                         if t < limit_an:
-                            soll_status = True  # Zu kalt -> AN
+                            # Wasser ist kalt (< 19.5) -> Auf jeden Fall HEIZEN
+                            soll_status = True
+                            
                         elif t > limit_aus:
-                            soll_status = False # Zu warm -> AUS
+                            # Wasser ist warm genug (> 21.0) -> Auf jeden Fall AUS
+                            soll_status = False
+                            
                         else:
-                            # Im Toleranzbereich (z.B. 20.6 Grad)
+                            # Wasser ist im "Mittelbereich" (z.B. 20.0 Grad)
                             if heizung_status is None:
-                                # Erster Start & Temperatur mittendrin -> Sicherheits-AUS
-                                print("  -> Start im Toleranzbereich: Erzwinge AUS zur Sicherheit.")
-                                soll_status = False
+                                # ERSTER START DES SKRIPTS
+                                # Deine Logik: Wir wollen bis 21°C heizen. 
+                                # Da wir noch nicht bei 21°C sind (sonst wären wir im elif oben),
+                                # schalten wir ein!
+                                print(f"  -> Start im Mittelbereich ({t}°C): Heizen fortsetzen bis {limit_aus}°C.")
+                                soll_status = True
                             else:
-                                # Alles okay, alten Zustand behalten
+                                # NORMALBETRIEB
+                                # Wir behalten den Zustand bei (Hysterese).
+                                # Wenn er heizt, heizt er weiter. Wenn er aus ist, bleibt er aus.
                                 soll_status = heizung_status
 
-                        # Schalten, falls nötig
-                        # (Wir schalten, wenn sich der Status ändert ODER wenn wir den Status noch nicht kennen)
+                        # SCHALTVORGANG DURCHFÜHREN
+                        # Wir schalten nur, wenn sich der Wunsch vom aktuellen Status unterscheidet
+                        # (ODER wenn wir den Status noch gar nicht kennen, also bei None)
                         if heizung_status is None or soll_status != heizung_status:
+                            
                             befehl = "AN" if soll_status else "AUS"
-                            print(f"  -> SCHALTE HEIZUNG: {befehl} (Temp: {t}°C)")
+                            print(f"  -> AKTION: Schalte Heizung {befehl} (Temp: {t}°C)")
                             
                             erfolg = switch_socket(HEIZUNG_CONFIG['steckdose_ip'], HEIZUNG_CONFIG['steckdose_typ'], soll_status)
                             
                             if erfolg:
                                 heizung_status = soll_status
+                                # Kurze Pause, damit die Hardware Zeit hat zu reagieren
+                                time.sleep(0.5) 
                             else:
-                                print("  -> Schaltfehler: Behalte alten Status bei.")
+                                print("  -> FEHLER: Steckdose konnte nicht geschaltet werden.")
                         else:
                             zustand_text = "AN" if heizung_status else "AUS"
                             print(f"  -> Heizung bleibt {zustand_text}")
-                    # ---------------------
-
-                else:
-                    # Fallback: Wenn Sensorfehler (t ist None)
-                    print(f"  > {sens['name']:<15}: -- Lesefehler --")
-                    csv_row.append("")
-                    # ACHTUNG: Bei Lesefehler machen wir NICHTS an der Heizung.
-                    # Das ist sicherer, als blind zu schalten.                    
                     # # ----------------------------------
 
         # CSV speichern
